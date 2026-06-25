@@ -1,0 +1,71 @@
+@startuml component
+!define ICONURL https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/v2.1.0/sprites
+' Компонентная диаграмма: Mobile -> API -> Services
+
+package "Mobile App" {
+  [Tracker Module] as Tracker
+  [UI / Map] as UI
+  [Local DB / Cache] as LocalDB
+  [Sync Manager] as Sync
+  Tracker --> LocalDB
+  Tracker --> Sync
+  UI --> LocalDB
+  UI --> Sync
+}
+
+package "API Gateway / Auth" {
+  [API Gateway (HTTPS)] as Gateway
+  [Auth Service (JWT / OAuth2)] as Auth
+  Gateway --> Auth
+}
+
+package "Backend Services" {
+  [Ingestion Service] as Ingest
+  [Track Processor] as Processor
+  [Game Engine (territory, missions, items)] as Game
+  [Anti-Cheat Service] as AntiCheat
+  [Leaderboard Service] as LB
+  [Notifications Service] as Notify
+  [Payments Service] as Pay
+  [Admin Panel] as Admin
+  Gateway --> Ingest
+  Ingest --> Processor
+  Processor --> Game
+  Processor --> AntiCheat
+  Game --> LB
+  Game --> Notify
+  Admin --> Game
+  Admin --> AntiCheat
+  Gateway --> Admin
+  Gateway --> Pay
+}
+
+package "Storage & Infra" {
+  [Postgres + PostGIS] as PG
+  [Object Storage (S3/MinIO)] as S3
+  [Redis Cache] as Redis
+  [Message Broker (RabbitMQ)] as Broker
+  [Worker Pool (Celery)] as Workers
+  Processor --> PG
+  Game --> PG
+  Ingest --> S3
+  Ingest --> PG
+  Ingest --> Broker
+  Broker --> Workers
+  Workers --> Game
+  Workers --> AntiCheat
+  LB --> Redis
+  Notify --> Redis
+}
+
+' External integrations
+package "3rd Party" {
+  [Maps Provider (OSM/TileServer/Yandex)] as Maps
+  [Push (FCM/APNs)] as Push
+  [Strava/Garmin APIs] as Strava
+  Gateway --> Maps
+  Notify --> Push
+  Gateway --> Strava
+}
+
+@enduml

@@ -1,0 +1,31 @@
+@startuml sequence
+actor User
+participant "Mobile App\n(Tracker & Sync)" as Mobile
+participant "API Gateway\n(HTTPS + Auth)" as API
+participant "Ingestion Service" as Ingest
+participant "Object Storage\n(S3/MinIO)" as S3
+participant "Postgres\n(PostGIS)" as PG
+participant "Message Broker\n(RabbitMQ/Redis)" as Broker
+participant "Worker (Celery)\nTrack Processor" as Worker
+participant "Game Engine\n(Update Territory / Leaderboards)" as Game
+participant "Notifications Service" as Notify
+
+User -> Mobile: Начать активность (run/ride/walk)
+Mobile -> Mobile: Собирает GPS, сглаживает, буферизует
+Mobile -> API: POST /tracks (chunked upload) + JWT
+API -> Ingest: validate token, accept chunk
+Ingest -> S3: store raw chunk/GPX
+Ingest -> PG: save metadata (user, start_ts, end_ts, bbox, raw_url)
+Ingest -> Broker: publish "track_uploaded" (track_id)
+Broker -> Worker: deliver job
+Worker -> S3: download raw track
+Worker -> Worker: map-match, сглаживание, compute path, compute area polygon
+Worker -> AntiCheat: perform checks (speed, teleport, device data)
+Worker -> PG: store processed geometry (LINESTRING), territory polygon (if applicable)
+Worker -> Game: send "territory_update" (user_id, poly, delta)
+Game -> PG: update user_territory, leaderboards
+Game -> Notify: notify followers / push about territory gained
+Notify -> Push: send push to users
+Mobile <- Notify: receive push, refresh UI
+
+@enduml
